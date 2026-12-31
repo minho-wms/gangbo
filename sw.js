@@ -7,7 +7,7 @@
  *  · POST 요청(쓰기)      : 절대 개입·캐시하지 않음
  *  · SW_VERSION을 올리면 activate 단계에서 이전 버전 캐시를 자동으로 삭제
  * ============================================================ */
-const SW_VERSION = 'gangjebocung-pwa-v1.0.0';
+const SW_VERSION = 'gangjebocung-pwa-v1.0.1';
 const CACHE_PREFIX = 'gangjebocung-shell-';
 const CACHE_NAME = CACHE_PREFIX + SW_VERSION;
 

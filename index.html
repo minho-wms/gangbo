@@ -132,6 +132,11 @@
   .item-row.done .loc-text{text-decoration:line-through;text-decoration-thickness:1.5px}
   .c-code{min-width:0}
   .code-text{font-size:12.5px;color:#334155;font-variant-numeric:tabular-nums;word-break:break-all}
+  /* v10: 중복 품번 배지 (품번 바로 아래, 탭 추가 없음) — 하이(분홍)·PLT(주황)·체크(파랑)와 겹치지 않는 보라 계열 */
+  .dup-badge{display:inline-block;margin-top:3px;padding:1px 6px;border-radius:999px;border:1px solid #c4b5fd;
+    background:#f3e8ff;color:#6d28d9;font-size:10px;font-weight:700;line-height:1.4;white-space:nowrap;
+    min-height:0;cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+  .dup-badge:active{background:#ede9fe}
   .worker-tag{margin-top:2px;font-size:11px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .qty-text{text-align:center;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.25;min-width:0}
   .qty-main{display:block;white-space:nowrap;font-size:12.5px;font-weight:800;letter-spacing:-.02em}
@@ -992,13 +997,51 @@
     return out;
   }
 
+  // ============================================================
+  //  v10: 중복 품번 집계 (전체 목록 state.items 기준 — 필터/검색과 무관)
+  // ============================================================
+  function normalizeProductCode(raw) {
+    return String(raw == null ? '' : raw).trim().toUpperCase();
+  }
+  function buildDupCodeCounts(items) {
+    var map = {};
+    var list = items || [];
+    for (var i = 0; i < list.length; i++) {
+      var code = normalizeProductCode(list[i] && list[i].productCode);
+      if (!code) continue; // 빈 품번 제외
+      map[code] = (map[code] || 0) + 1;
+    }
+    return map;
+  }
+  function dupCountFor(map, code) {
+    var k = normalizeProductCode(code);
+    return k ? (map[k] || 0) : 0;
+  }
+  function setSearchQuery(q) {
+    var v = String(q == null ? '' : q);
+    $('searchInput').value = v;
+    state.query = v;
+    state.lastTouchAt = Date.now();
+    $('searchClear').classList.toggle('hidden', !state.query);
+    renderList();
+  }
+  // 중복 배지 탭: 이미 그 품번이 검색창에 있으면 해제(전체 복귀), 아니면 그 품번으로 검색
+  function onDupBadgeClick(code) {
+    var target = normalizeProductCode(code);
+    if (!target) return;
+    var cur = normalizeProductCode(state.query);
+    if (cur === target) setSearchQuery('');
+    else setSearchQuery(target);
+  }
+
   function renderList() {
     var eff = effectiveItems();
     var vis = filterItems(eff);
+    var dupMap = buildDupCodeCounts(state.items); // v10: 필터·검색이 걸려도 전체 목록 기준 건수
     var sigParts = [state.filter, state.query, eff.length];
     for (var i = 0; i < vis.length; i++) {
       var v = vis[i];
-      sigParts.push(v.row + ':' + (v.done ? '1' : '0') + ':' + v.worker + ':' + v.carton + ':' + v.note + ':' + v.heavy + ':' + v.mgr + ':' + (v.plt ? '1' : '0') + ':' + (v.workerColor || ''));
+      sigParts.push(v.row + ':' + (v.done ? '1' : '0') + ':' + v.worker + ':' + v.carton + ':' + v.note + ':' + v.heavy + ':' + v.mgr + ':' + (v.plt ? '1' : '0') + ':' + (v.workerColor || '') + ':d' + dupCountFor(dupMap, v.productCode));
     }
     var sig = sigParts.join('|');
     if (sig !== lastListSig) {
@@ -1006,7 +1049,7 @@
       var list = $('itemList');
       clear(list);
       var frag = document.createDocumentFragment();
-      for (var j = 0; j < vis.length; j++) frag.appendChild(buildRow(vis[j]));
+      for (var j = 0; j < vis.length; j++) frag.appendChild(buildRow(vis[j], dupCountFor(dupMap, vis[j].productCode)));
       list.appendChild(frag);
       var emptyEl = $('emptyList');
       if (state.filter === 'plt') {
@@ -1065,7 +1108,7 @@
     }
   }
 
-  function buildRow(it) {
+  function buildRow(it, dupCount) {
     var isHighRow = (it.kind === '하이') || isHighLoc(it.location);
     var row = el('div', 'item-row' + (it.done ? ' done' : '') + ((isHighRow && !it.done) ? ' high-task' : ''));
     row.setAttribute('data-row', String(it.row));
@@ -1085,6 +1128,20 @@
     // 품번 (+ 완료 시 작업자명)
     var c2 = el('div', 'c-code');
     c2.appendChild(el('div', 'code-text', it.productCode || '-'));
+    // v10: 중복 품번(2건 이상)만 품번 바로 아래 보라색 배지 — 중복 없는 행은 기존과 동일
+    if (dupCount >= 2) {
+      var dupBtn = el('button', 'dup-badge', '중복 ' + dupCount);
+      dupBtn.type = 'button';
+      dupBtn.setAttribute('data-code', normalizeProductCode(it.productCode));
+      dupBtn.setAttribute('aria-label', '중복 품번 ' + dupCount + '건 모아보기');
+      dupBtn.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); }); // 행 롱프레스(PLT) 시작 차단
+      dupBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation(); // 행 체크 클릭으로 번지지 않게
+        onDupBadgeClick(dupBtn.getAttribute('data-code'));
+      });
+      dupBtn.addEventListener('keydown', function (ev) { ev.stopPropagation(); });
+      c2.appendChild(dupBtn);
+    }
     if (it.done && it.worker) {
       var wt = el('div', 'worker-tag', it.worker + (it.completedAt ? ' · ' + shortTime(it.completedAt) : ''));
       wt.style.color = it.workerColor || '#475569';
@@ -1123,6 +1180,7 @@
       if (lpState.rowEl === row || state.lpSuppressClick) ev.preventDefault();
     });
     row.addEventListener('keydown', function (ev) {
+      if (ev.target && ev.target !== row) return; // v10: 중복 배지에서 올라온 키 입력은 무시
       if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggleByRow(rowNum); }
     });
     return row;
@@ -1258,6 +1316,8 @@
   function lpScrollCancel() { if (!lpState.fired && !lpState.moved) lpAbortHold(true); }
 
   function lpStart(row, rowNum, ev) {
+    // v10: 중복 품번 배지는 롱프레스(PLT) 대상에서 제외 — 배지 탭이 체크/PLT로 오작동하지 않게
+    if (ev.target && ev.target.closest && ev.target.closest('.dup-badge')) return;
     if (ev.pointerType === 'mouse' && ev.button !== 0) return;
     if (lpState.timer || lpState.fired || lpState.rowEl) lpCancel();
     lpState.rowEl = row; lpState.rowNum = rowNum;
