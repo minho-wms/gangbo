@@ -12,6 +12,13 @@
 <meta name="apple-mobile-web-app-title" content="강제보충">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
 <link rel="icon" type="image/png" href="./icons/icon-192.png">
+<script>
+(function(){
+  var ua = navigator.userAgent || '';
+  var isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isIOS) document.documentElement.classList.add('is-ios');
+})();
+</script>
 <style>
   *{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
   html,body{width:100%;height:100%;overflow:hidden;background:#f3f5f9;color:#111827;
@@ -303,6 +310,11 @@
     min-height:38px;padding:0 14px;border-radius:99px;border:1px solid #93c5fd;
     background:linear-gradient(160deg,#1d4ed8,#2563eb);color:#fff;font-size:12.5px;font-weight:800;
     box-shadow:0 6px 18px rgba(15,23,42,.28);white-space:nowrap}
+  /* v14: iOS 전용 상·하단 여백 미세 조정 (html.is-ios — Android 등 비-iOS는 v13과 100% 동일) */
+  html.is-ios .screen{padding-top:calc(var(--sat) + 12px)}
+  html.is-ios .tabbar{min-height:0;padding-top:6px;padding-bottom:max(10px, calc(var(--sab) - 14px))}
+  html.is-ios .toast{bottom:calc(64px + max(10px, calc(var(--sab) - 14px)))}
+  html.is-ios .install-pill{bottom:calc(66px + max(10px, calc(var(--sab) - 14px)))}
 </style>
 </head>
 <body class="t-gangbo">
@@ -491,7 +503,7 @@
   'use strict';
 
   // ============================================================
-  //  설정 / 상태 (v13 — D-flat v2 UI · iOS safe-area 노치 여백 · 체크 깜빡임 레이스 수정 · 강제보충/MGR 워크스페이스)
+  //  설정 / 상태 (v14 — D-flat v2 UI · iOS 전용 상·하단 여백 미세조정 · 체크 깜빡임 레이스 수정 · 강제보충/MGR 워크스페이스)
   // ============================================================
   var POLL_MS = 1500;             // 화면을 보고 있을 때 자동 새로고침 간격(1.5초 — 사용자 확정)
   var IDLE_AFTER_MS = 120000;     // 2분 동안 아무 터치가 없으면

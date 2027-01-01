@@ -1,5 +1,5 @@
 /* ============================================================
- *  강제보충·MGR PWA — 서비스 워커 v2.0.2 (GitHub Pages 정적 배포 전용 · D-flat v2 UI)
+ *  강제보충·MGR PWA — 서비스 워커 v2.0.3 (GitHub Pages 정적 배포 전용 · D-flat v2 UI)
  * ------------------------------------------------------------
  *  · 앱 껍데기(HTML)     : Network-First — 열 때마다 새 HTML을 먼저 받고, 오프라인일 때만 캐시로 폴백
  *  · 정적 파일(아이콘·manifest): Cache-First + 백그라운드 갱신
@@ -7,7 +7,7 @@
  *  · POST 요청(쓰기)      : 절대 개입·캐시하지 않음
  *  · SW_VERSION을 올리면 activate 단계에서 이전 버전 캐시를 자동으로 삭제
  * ============================================================ */
-const SW_VERSION = 'gangjebocung-pwa-v2.0.2';
+const SW_VERSION = 'gangjebocung-pwa-v2.0.3';
 const CACHE_PREFIX = 'gangjebocung-shell-';
 const CACHE_NAME = CACHE_PREFIX + SW_VERSION;
 
