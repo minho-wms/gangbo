@@ -487,7 +487,7 @@
   'use strict';
 
   // ============================================================
-  //  설정 / 상태 (v11 — D-flat v2 UI · 강제보충/MGR 워크스페이스)
+  //  설정 / 상태 (v12 — D-flat v2 UI · 체크 깜빡임 레이스 수정 · 강제보충/MGR 워크스페이스)
   // ============================================================
   var POLL_MS = 1500;             // 화면을 보고 있을 때 자동 새로고침 간격(1.5초 — 사용자 확정)
   var IDLE_AFTER_MS = 120000;     // 2분 동안 아무 터치가 없으면
@@ -512,7 +512,7 @@
   function newWsState() {
     return { loaded: false, polling: false, pollPromise: null, items: [], total: 0, doneCount: 0, counts: null, mgrCounts: null,
       flagLabel: 'PLT', serverTime: '', lastSyncText: '', errorCount: 0, hasGeminiKey: false, uploadPinRequired: false,
-      targetMode: 'main', sheetName: '', cached: false };
+      targetMode: 'main', sheetName: '', cached: false, writeSeq: 0, reqSeq: 0 };
   }
   function newUpload() { return { method: 'link', photos: [], rows: [], nextId: 1, parsing: false, saving: false }; }
 
@@ -775,17 +775,27 @@
 
   function fetchState(ws, force) {
     var d = state.data[ws];
-    if (d.polling) return d.pollPromise || Promise.resolve();
+    // 일반 폴링: 이미 요청 중이면 같은 요청을 공유. 수동 새로고침(force)은 진행 중인 폴링이 있어도 새로 요청해 결과를 신뢰.
+    if (d.polling && !force) return d.pollPromise || Promise.resolve();
+    var reqSeq = ++d.reqSeq;          // 더 새로운 요청이 뒤를 이으면 이전 응답은 버림
+    var reqWriteSeq = d.writeSeq;     // 요청 시작 시점의 쓰기 세대 — 요청 중 쓰기가 있으면 이 응답은 구버전
     d.polling = true;
-    d.pollPromise = callServer('getState', [ws, force ? 1 : 0]).then(function (res) {
+    var p = callServer('getState', [ws, force ? 1 : 0]).then(function (res) {
+      if (reqSeq !== d.reqSeq) return res; // force 등 새 요청이 뒤를 이음 → 상태 정리·반영은 새 요청이 담당
       d.polling = false; d.pollPromise = null;
       d.errorCount = 0;
       hideBanner();
-      applyStateResponse(ws, res);
       hideLoading();
+      if (reqWriteSeq !== d.writeSeq) {
+        // 요청 중(또는 직전) 체크·PLT·저장 쓰기가 시작/완료됨 → 이 응답은 구버전일 수 있어 반영하지 않고 다음 폴링에 맡김
+        renderAll();
+        return res;
+      }
+      applyStateResponse(ws, res);
       renderAll();
       return res;
     }).catch(function (err) {
+      if (reqSeq !== d.reqSeq) return;
       d.polling = false; d.pollPromise = null;
       d.errorCount++;
       hideLoading();
@@ -793,7 +803,8 @@
       else showBanner('동기화 실패 — 잠시 후 다시 시도합니다 (' + errMsg(err) + ')');
       renderAll();
     });
-    return d.pollPromise;
+    d.pollPromise = p;
+    return p;
   }
 
   function activePollWs() {
@@ -1178,6 +1189,35 @@
     return null;
   }
 
+  // 폴링이 d.items를 새 배열로 갈아끼워도 '지금 살아 있는' 항목을 찾아 갱신하기 위한 헬퍼.
+  // makeKey(ws, it) = ws|location|productCode|row 라서 중복 품번이어도 행(row)이 다르면 키가 다름.
+  function findLiveItem(ws, key, preferredRow) {
+    var items = (state.data[ws] && state.data[ws].items) || [];
+    var i;
+    if (preferredRow != null) {
+      for (i = 0; i < items.length; i++) if (makeKey(ws, items[i]) === key && items[i].row === preferredRow) return items[i];
+    }
+    for (i = 0; i < items.length; i++) if (makeKey(ws, items[i]) === key) return items[i];
+    if (preferredRow != null) {
+      for (i = 0; i < items.length; i++) if (items[i].row === preferredRow) return items[i];
+    }
+    return null;
+  }
+
+  // 쓰기 성공 직후 d.doneCount/d.counts/d.mgrCounts를 살아 있는 목록 기준으로 즉시 재계산 (헤더·도넛 1프레임 튐 방지)
+  function recountWs(ws) {
+    var d = state.data[ws];
+    var c = computeEffCounts(ws, d.items || []);
+    d.total = c.total;
+    d.doneCount = c.done;
+    d.mgrCounts = { gangboOnly: c.gangboOnly, replenishOnly: c.replenishOnly, both: c.both };
+    d.counts = {
+      total: c.total, done: c.done, remain: c.total - c.done,
+      highTotal: c.highTotal, highDone: c.highDone, orderTotal: c.orderTotal, orderDone: c.orderDone,
+      flagCount: c.flagCount, mgrCounts: d.mgrCounts
+    };
+  }
+
   function toggleByRow(ws, rowNum) {
     var me = currentWorker();
     if (!me) { showToast("먼저 '내 이름' 탭에서 이름을 선택해 주세요"); return; }
@@ -1198,25 +1238,34 @@
     state.uncheckArm = null;
     state.lastTouchAt = Date.now();
     state.inflight[key] = true;
+    state.data[ws].writeSeq++;
 
     if (wantDone) mergePending(key, { done: true, worker: me.name, workerColor: me.color, workerBg: me.bg, completedAt: nowFull() });
     else mergePending(key, { done: false, worker: '', workerColor: '', workerBg: '', completedAt: '' });
     renderList();
 
     callServer('toggleCheck', [item.row, me.name, wantDone, item.location, item.productCode, ws]).then(function (res) {
+      var d = state.data[ws];
+      d.writeSeq++;
+      // 클릭 시점의 item은 폴링이 d.items를 갈아끼우면 분리된 옛 객체 → 살아 있는 항목을 찾아 먼저 갱신
+      var base = findLiveItem(ws, key, (res && res.row) ? res.row : item.row);
+      if (base) {
+        base.row = (res && res.row) ? res.row : base.row;
+        base.done = !!(res && res.done);
+        base.worker = (res && res.worker) || '';
+        base.workerColor = (res && res.workerColor) || '';
+        base.workerBg = (res && res.workerBg) || '';
+        base.completedAt = (res && res.completedAt) || '';
+      }
+      recountWs(ws);
+      // 살아 있는 항목에 확정 상태를 넣은 '뒤에' 낙관적 표시를 지워야 1프레임도 풀리지 않음
       clearPendingFields(key, CHECK_PENDING_FIELDS);
       delete state.inflight[key];
-      var base = item;
-      base.row = (res && res.row) ? res.row : base.row;
-      base.done = !!(res && res.done);
-      base.worker = (res && res.worker) || '';
-      base.workerColor = (res && res.workerColor) || '';
-      base.workerBg = (res && res.workerBg) || '';
-      base.completedAt = (res && res.completedAt) || '';
-      state.data[ws].lastSyncText = nowHms();
-      if (wantDone) showToast(me.name + ' 님 완료 · ' + base.location, 1500);
+      d.lastSyncText = nowHms();
+      if (wantDone) showToast(me.name + ' 님 완료 · ' + (base ? base.location : item.location), 1500);
       renderAll();
     }).catch(function (err) {
+      state.data[ws].writeSeq++;
       clearPendingFields(key, CHECK_PENDING_FIELDS);
       delete state.inflight[key];
       showToast('저장 실패 — 되돌렸어요: ' + errMsg(err), 3000);
@@ -1315,6 +1364,7 @@
     var want = !cur.flag;
     state.lastTouchAt = Date.now();
     state.inflight[pkey] = true;
+    state.data[ws].writeSeq++;
     mergePending(key, { flag: want });
     renderList();
     if (ws === 'mgr') showToast(want ? '실사 표시했어요' : '실사 해제했어요', 1800);
@@ -1322,13 +1372,23 @@
 
     var expectedKey = (item.location || '') + '|' + (item.productCode || '');
     callServer('togglePlt', [item.row, expectedKey, want, me.name, ws]).then(function (res) {
+      var d = state.data[ws];
+      d.writeSeq++;
+      var base = findLiveItem(ws, key, (res && res.row) ? res.row : item.row);
+      if (base) {
+        if (res && res.row) base.row = res.row;
+        var fv = !!(res && (res.plt != null ? res.plt : res.flag));
+        base.flag = fv;
+        base.plt = fv;
+        if (ws === 'mgr') base.shisa = fv;
+      }
+      recountWs(ws);
       delete state.inflight[pkey];
       clearPendingFields(key, FLAG_PENDING_FIELDS);
-      if (res && res.row) item.row = res.row;
-      item.flag = !!(res && (res.plt != null ? res.plt : res.flag));
-      state.data[ws].lastSyncText = nowHms();
+      d.lastSyncText = nowHms();
       renderAll();
     }).catch(function (err) {
+      state.data[ws].writeSeq++;
       delete state.inflight[pkey];
       clearPendingFields(key, FLAG_PENDING_FIELDS);
       showToast('저장 실패 — 되돌렸어요: ' + errMsg(err), 3000);
@@ -2137,6 +2197,7 @@
     var ws = state.uploadWs, u = currentUpload();
     if (u.saving) return;
     u.saving = true;
+    state.data[ws].writeSeq++;
     state.lastTouchAt = Date.now();
     var originalLabel = okBtn.textContent;
     okBtn.disabled = true; cancelBtn.disabled = true;
@@ -2173,6 +2234,7 @@
         msg.classList.remove('hidden');
         return;
       }
+      state.data[ws].writeSeq++;
       closeModal();
       showToast(res.message || '등록했어요', 2600);
       uploads[ws] = newUpload();
