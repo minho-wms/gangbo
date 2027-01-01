@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0f172a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="강제보충">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
 <link rel="icon" type="image/png" href="./icons/icon-192.png">
@@ -22,9 +22,12 @@
   .hidden{display:none !important}
   .num{font-variant-numeric:tabular-nums}
 
+  /* v13: iOS 노치·Dynamic Island·홈 인디케이터 안전 여백 (테스트에서 --sat/--sab 주입 가능) */
+  :root{--sat:env(safe-area-inset-top, 0px);--sab:env(safe-area-inset-bottom, 0px)}
+
   .screen{position:relative;width:100%;max-width:560px;height:100vh;height:100dvh;margin:0 auto;display:flex;flex-direction:column;
-    background:#f3f5f9;color:#111827;overflow:hidden}
-  .view{flex:1;min-height:0;display:flex;flex-direction:column}
+    background:#fff;color:#111827;overflow:hidden;padding-top:var(--sat)}
+  .view{flex:1;min-height:0;display:flex;flex-direction:column;background:#f3f5f9}
   .view.hidden{display:none !important}
   body.t-gangbo{--brand:#2f6bff;--brand-s:#e8f0ff;--brand-sh:rgba(47,107,255,.26);--brand-t:#cfe0ff;--cols:minmax(0,1.27fr) minmax(0,1fr) 46px 42px}
   body.t-mgr{--brand:#0b9a87;--brand-s:#e0f6f2;--brand-sh:rgba(11,154,135,.26);--brand-t:#c2ece4;--cols:minmax(0,1.2fr) minmax(0,1fr) 60px 42px}
@@ -135,13 +138,14 @@
   .done .gb.force,.done .gb.supply{background:rgba(255,255,255,.72)}
 
   .dchk{width:42px;height:42px;border-radius:50%;border:2px solid #ccd4df;background:#fff;display:flex;align-items:center;justify-content:center;color:transparent;justify-self:end;flex:none}
+  .dchk svg{display:none}
   .done .dchk{background:var(--wc);border-color:var(--wc);color:#fff}
+  .done .dchk svg{display:block}
   .empty{padding:30px 14px;text-align:center;color:#64748b;font-size:13px;font-weight:600;line-height:1.5}
 
   /* ---------- 하단 고정 탭바 ---------- */
-  .tabbar{flex:none;height:74px;background:#fff;border-top:1px solid #e7ebf1;
-    box-shadow:0 -8px 24px rgba(15,23,42,.08);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 6px 16px;position:relative;z-index:5}
-  .tabbar::after{content:"";position:absolute;left:50%;bottom:6px;transform:translateX(-50%);width:118px;height:4px;border-radius:99px;background:#c9d1db}
+  .tabbar{flex:none;height:auto;min-height:calc(64px + var(--sab));background:#fff;border-top:1px solid #e7ebf1;
+    box-shadow:0 -8px 24px rgba(15,23,42,.08);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 6px calc(10px + var(--sab));position:relative;z-index:5}
   .tb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:none;background:transparent;font-family:inherit;color:#8f9aa8;position:relative}
   .tb .tbi{display:flex;align-items:center;justify-content:center;width:48px;height:27px;border-radius:999px}
   .tb .tbl{font-size:10.5px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
@@ -279,7 +283,7 @@
   .worker-btn .wcount{font-size:10.5px;font-weight:800;background:#fff;border-radius:99px;padding:1px 8px;box-shadow:0 0 0 1px rgba(15,23,42,.08)}
 
   /* ---------- 토스트 / 모달 / 로딩 / 배너 ---------- */
-  .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:88%;background:#0f172a;color:#fff;
+  .toast{position:fixed;left:50%;bottom:calc(78px + var(--sab));transform:translateX(-50%);max-width:88%;background:#0f172a;color:#fff;
     font-size:12.5px;font-weight:700;padding:10px 16px;border-radius:12px;z-index:80;box-shadow:0 8px 24px rgba(15,23,42,.35);text-align:center}
   .modal{position:fixed;inset:0;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:18px;z-index:70}
   .modal-card{background:#fff;border-radius:18px;width:100%;max-width:400px;padding:18px 16px 16px;box-shadow:0 20px 50px rgba(0,0,0,.28)}
@@ -295,7 +299,7 @@
   .overlay{position:fixed;inset:0;background:#f1f5f9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:90;color:#475569;font-size:13px;font-weight:700}
   .overlay .spinner{width:26px;height:26px;border-width:3px}
   .sync-banner{flex:none;background:#fef2f2;border-bottom:1px solid #fecaca;color:#b91c1c;font-size:12px;font-weight:700;padding:7px 14px;text-align:center}
-  .install-pill{position:fixed;right:12px;bottom:calc(90px + env(safe-area-inset-bottom));z-index:45;
+  .install-pill{position:fixed;right:12px;bottom:calc(80px + var(--sab));z-index:45;
     min-height:38px;padding:0 14px;border-radius:99px;border:1px solid #93c5fd;
     background:linear-gradient(160deg,#1d4ed8,#2563eb);color:#fff;font-size:12.5px;font-weight:800;
     box-shadow:0 6px 18px rgba(15,23,42,.28);white-space:nowrap}
@@ -487,7 +491,7 @@
   'use strict';
 
   // ============================================================
-  //  설정 / 상태 (v12 — D-flat v2 UI · 체크 깜빡임 레이스 수정 · 강제보충/MGR 워크스페이스)
+  //  설정 / 상태 (v13 — D-flat v2 UI · iOS safe-area 노치 여백 · 체크 깜빡임 레이스 수정 · 강제보충/MGR 워크스페이스)
   // ============================================================
   var POLL_MS = 1500;             // 화면을 보고 있을 때 자동 새로고침 간격(1.5초 — 사용자 확정)
   var IDLE_AFTER_MS = 120000;     // 2분 동안 아무 터치가 없으면
