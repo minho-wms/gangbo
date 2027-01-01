@@ -315,6 +315,14 @@
   html.is-ios .tabbar{min-height:0;padding-top:6px;padding-bottom:max(10px, calc(var(--sab) - 14px))}
   html.is-ios .toast{bottom:calc(64px + max(10px, calc(var(--sab) - 14px)))}
   html.is-ios .install-pill{bottom:calc(66px + max(10px, calc(var(--sab) - 14px)))}
+  /* v15: iOS standalone PWA 하단 회색 빈 띠 제거 (WebKit Bug #301108 / #313800) */
+  html.is-ios,
+  html.is-ios body{background:#fff}
+  @media (display-mode: standalone){
+    html.is-ios{min-height:min(100lvh, calc(100% + var(--sat)))}
+    html.is-ios body{min-height:min(100lvh, calc(100% + var(--sat)))}
+    html.is-ios .screen{position:fixed;top:0;right:0;bottom:0;left:0;height:auto}
+  }
 </style>
 </head>
 <body class="t-gangbo">
@@ -503,7 +511,7 @@
   'use strict';
 
   // ============================================================
-  //  설정 / 상태 (v14 — D-flat v2 UI · iOS 전용 상·하단 여백 미세조정 · 체크 깜빡임 레이스 수정 · 강제보충/MGR 워크스페이스)
+  //  설정 / 상태 (v15 — D-flat v2 UI · iOS 전용 상·하단 여백 미세조정 · iOS standalone 하단 회색 띠 제거 · 체크 깜빡임 레이스 수정 · 강제보충/MGR 워크스페이스)
   // ============================================================
   var POLL_MS = 1500;             // 화면을 보고 있을 때 자동 새로고침 간격(1.5초 — 사용자 확정)
   var IDLE_AFTER_MS = 120000;     // 2분 동안 아무 터치가 없으면
